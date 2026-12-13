@@ -11,6 +11,7 @@ public static class ToolExamples
         ["create_records"] = "Create these five customers from my list, and don't create duplicates if I ask again.",
         ["get_changes_since"] = "What customers, items and invoices changed since yesterday 9am?",
         ["get_deleted_records"] = "Which invoices were deleted this week?",
+        ["get_audit_review"] = "Audit November 2026: duplicates, suspense accounts and anything changed after the closing date.",
         ["get_company"] = "What company file am I connected to?",
         ["get_custom_field_definitions"] = "What custom fields do we have on customers?",
         ["get_sales_tax_payable"] = "How much sales tax do we owe each agency as of the end of March?",

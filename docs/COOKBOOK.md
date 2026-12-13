@@ -57,6 +57,7 @@ Use the built-in prompts from your client's prompt menu, or describe them yourse
 |---|---|
 | "What customers, items and invoices changed since yesterday 9am?" | `get_changes_since` |
 | "Which invoices were deleted this week?" | `get_deleted_records` |
+| "Audit November: duplicates, suspense accounts, changes after the closing date." | `get_audit_review` |
 
 ## Making changes (needs `--allow-writes`)
 Try these only on a sample company.
