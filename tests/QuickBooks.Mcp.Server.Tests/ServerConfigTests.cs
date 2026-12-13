@@ -103,4 +103,45 @@ public class CacheSettingTests
         Assert.Equal(TimeSpan.Zero, ServerConfig.Load([], new System.Collections.Hashtable { ["QB_CACHE_SECONDS"] = "0" }).CacheLifetime);
         Assert.Throws<ConfigException>(() => ServerConfig.Load([], new System.Collections.Hashtable { ["QB_CACHE_SECONDS"] = "-5" }));
     }
+
+    [Fact]
+    public void Audit_lock_is_off_by_default_and_read_only_when_on()
+    {
+        Assert.False(ServerConfig.Load([], Env()).AuditLock);
+
+        var c = ServerConfig.Load(["--audit-lock"], Env());
+
+        Assert.True(c.AuditLock);
+        Assert.Equal(WriteOp.None, c.Writes);
+        Assert.True(c.Redact);
+        Assert.False(c.AllowPayroll);
+    }
+
+    [Fact]
+    public void Audit_lock_can_come_from_the_environment()
+    {
+        Assert.True(ServerConfig.Load([], Env(("QB_AUDIT_LOCK", "true"))).AuditLock);
+    }
+
+    [Theory]
+    [InlineData("--allow-writes")]
+    [InlineData("--enable-write")]
+    [InlineData("--enable-update")]
+    [InlineData("--enable-delete")]
+    [InlineData("--allow-payroll")]
+    [InlineData("--http-allow-writes")]
+    public void Audit_lock_refuses_to_start_with_settings_that_contradict_it(string flag)
+    {
+        var ex = Assert.Throws<ConfigException>(() => ServerConfig.Load(["--audit-lock", flag], Env()));
+
+        Assert.Contains("AUDIT_LOCK", ex.Message);
+    }
+
+    [Fact]
+    public void Audit_lock_refuses_to_start_with_redaction_off_or_a_write_allowlist()
+    {
+        Assert.Throws<ConfigException>(() => ServerConfig.Load(["--audit-lock", "--redact", "false"], Env()));
+        Assert.Throws<ConfigException>(() => ServerConfig.Load(["--audit-lock"], Env(("QB_WRITE_ALLOW", "Invoice"))));
+        Assert.Throws<ConfigException>(() => ServerConfig.Load(["--audit-lock", "--http", "--http-allow-writes"], Env()));
+    }
 }

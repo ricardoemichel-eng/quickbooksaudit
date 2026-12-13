@@ -20,7 +20,9 @@ public static class ServerHost
         var locking = new LockingQbClient(new ComQbClient(config.Qb), config.Qb);
         builder.Services.AddSingleton<IQbClient>(sp =>
         {
-            IQbClient qb = new LoggingQbClient(locking, sp.GetRequiredService<ILoggerFactory>().CreateLogger<LoggingQbClient>());
+            // The audit lock wraps the client nearest to QuickBooks, so no other layer can send around it.
+            IQbClient sender = config.AuditLock ? new ReadOnlyQbClient(locking) : locking;
+            IQbClient qb = new LoggingQbClient(sender, sp.GetRequiredService<ILoggerFactory>().CreateLogger<LoggingQbClient>());
             qb = new CachingQbClient(qb, config.CacheLifetime);
             return config.Redact || !config.AllowPayroll ? new RedactingQbClient(qb, sensitive: config.Redact, payroll: !config.AllowPayroll) : qb;
         });

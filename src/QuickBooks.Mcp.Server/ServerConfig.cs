@@ -17,7 +17,7 @@ public sealed class ConfigException(string message) : Exception(message);
 public sealed class ServerConfig
 {
     private static readonly string[] Keys =
-        ["COMPANY_FILE", "MODE", "ALLOW_WRITES", "ENABLE_WRITE", "ENABLE_UPDATE", "ENABLE_DELETE", "WRITE_ALLOW", "AUDIT_LOG", "ALLOW_PAYROLL", "REDACT", "TIMEOUT_SECONDS", "MAX_RETRIES", "LOG_LEVEL", "LOG_FILE", "CACHE_SECONDS", "CONFIRM_WRITES", "HTTP", "HTTP_PORT", "HTTP_KEY", "HTTP_ALLOW_WRITES"];
+        ["COMPANY_FILE", "MODE", "ALLOW_WRITES", "ENABLE_WRITE", "ENABLE_UPDATE", "ENABLE_DELETE", "WRITE_ALLOW", "AUDIT_LOG", "ALLOW_PAYROLL", "REDACT", "TIMEOUT_SECONDS", "MAX_RETRIES", "LOG_LEVEL", "LOG_FILE", "CACHE_SECONDS", "CONFIRM_WRITES", "HTTP", "HTTP_PORT", "HTTP_KEY", "HTTP_ALLOW_WRITES", "AUDIT_LOCK"];
 
     /// <summary>Connection settings passed to the QuickBooks client.</summary>
     public required QbOptions Qb { get; init; }
@@ -58,6 +58,12 @@ public sealed class ServerConfig
     /// <summary>The access key for <see cref="Http"/>; null means use (or create) the key file.</summary>
     public string? HttpKey { get; init; }
 
+    /// <summary>
+    /// Audit lock: the server can only read. Writes stay off, redaction stays on, payroll stays hidden, and every
+    /// request is checked at the point it is sent (<see cref="ReadOnlyQbClient"/>). Settings that contradict it stop the server.
+    /// </summary>
+    public bool AuditLock { get; init; }
+
     /// <summary>Loads and validates the settings.</summary>
     public static ServerConfig Load(string[] args, IDictionary environment)
     {
@@ -78,6 +84,8 @@ public sealed class ServerConfig
         var http = ParseBool(values, "HTTP", fallback: false);
         if (http && writes != WriteOp.None && !ParseBool(values, "HTTP_ALLOW_WRITES", fallback: false))
             throw new ConfigException("--http serves your books outside this program, so changes are refused unless you also pass --http-allow-writes.");
+        var auditLock = ParseBool(values, "AUDIT_LOCK", fallback: false);
+        if (auditLock) EnsureAuditLockConsistent(values, writes);
         if (values.GetValueOrDefault("HTTP_KEY") is { Length: < 16 })
             throw new ConfigException("HTTP_KEY must be at least 16 characters.");
 
@@ -93,6 +101,7 @@ public sealed class ServerConfig
                 MaxRetries = ParseInt(values, "MAX_RETRIES", defaults.MaxRetries, 0),
             },
             Writes = writes,
+            AuditLock = auditLock,
             Http = http,
             HttpPort = ParseInt(values, "HTTP_PORT", 8765, 1),
             HttpKey = values.GetValueOrDefault("HTTP_KEY"),
@@ -109,6 +118,19 @@ public sealed class ServerConfig
                 ? ParseEnum<LogLevelName>("LOG_LEVEL", level).ToString()
                 : "Information",
         };
+    }
+
+    // Refuses to start rather than silently ignoring a setting the user asked for: the promise of the lock is "nothing can change".
+    private static void EnsureAuditLockConsistent(Dictionary<string, string> values, WriteOp writes)
+    {
+        var conflicts = new List<string>();
+        if (writes != WriteOp.None) conflicts.Add("ALLOW_WRITES / ENABLE_WRITE / ENABLE_UPDATE / ENABLE_DELETE");
+        if (ParseBool(values, "HTTP_ALLOW_WRITES", fallback: false)) conflicts.Add("HTTP_ALLOW_WRITES");
+        if (!ParseBool(values, "REDACT", fallback: true)) conflicts.Add("REDACT=false");
+        if (ParseBool(values, "ALLOW_PAYROLL", fallback: false)) conflicts.Add("ALLOW_PAYROLL");
+        if (values.ContainsKey("WRITE_ALLOW")) conflicts.Add("WRITE_ALLOW");
+        if (conflicts.Count > 0)
+            throw new ConfigException($"AUDIT_LOCK is on, so the server can only read with redaction on; remove {string.Join(", ", conflicts)} or turn AUDIT_LOCK off.");
     }
 
     // "--allow-writes" is a flag; "--mode multi" and "--mode=multi" carry a value.

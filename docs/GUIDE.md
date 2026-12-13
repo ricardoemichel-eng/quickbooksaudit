@@ -120,6 +120,10 @@ Everything is read-only until you opt in. In the same `env` (or as arguments):
 
 Changes support a preview (`dryRun`), deletes and voids need a confirmation step, and everything is logged to `%LOCALAPPDATA%\quickbooks-mcp\audit.jsonl`. Details: [WRITES.md](WRITES.md). Other settings: `QB_MODE` (`single`, `multi` or `any`), `QB_TIMEOUT_SECONDS`, `QB_MAX_RETRIES`, `QB_CACHE_SECONDS` (see [PERFORMANCE.md](PERFORMANCE.md)), `QB_LOG_LEVEL`, `QB_CONFIG` (a JSON file with the same names in lowercase). Command-line flags beat environment variables, which beat the file.
 
+### Audit lock
+
+For audits, start the server with `--audit-lock` (or `QB_AUDIT_LOCK=true`). The server can then only read: changes stay off, redaction stays on, payroll stays hidden, and every request is checked just before it goes to QuickBooks, so anything that is not a query is refused whatever tool sent it. If another setting contradicts the lock (`--allow-writes`, `--enable-*`, `--write-allow`, `--http-allow-writes`, `--allow-payroll`, `--redact false`), the server refuses to start and says which one. Remember that what the tools return is still visible to your AI app's provider (see [SECURITY-MODEL.md](SECURITY-MODEL.md)).
+
 ## 6. Troubleshooting
 
 Run `quickbooks-mcp.exe --doctor` (or `npx -y @devwithmj/quickbooks-mcp --doctor`). It prints the process bitness, whether QuickBooks' request processor is registered, the company file, and tries a connection.
